@@ -1,5 +1,18 @@
 # Chroni Video Processor
 
+Chroni is a video coprocessor that can create a rich display with very little CPU use. Chroni runs a list of instructions to create each scanline of video and it has support for sprites, tiles, smooth scrolling and more.
+
+To interact with Chroni there are registers and Video RAM. You use the registers to setup Chroni, change color palettes, program interrupts among other operations, and you use the VRAM to store the video data for text, sprites, tiles, attributes and bitmaps.
+
+Chroni can access up to 128KB of VRAM, that requires 17 bit addresses. As the 6502 and Z80 allows only 16 bit addresses, there are some guidelines for addressing the VRAM:
+* All internal Chroni registers and addresses are WORD aligned addresses. They use only 16 bits
+* The external addresses can be WORD or BYTE aligned depending on the register that you want to use. BYTE aligned addresses require 17 bit, thus you need to write 3 bytes to use those addresses. WORD addresses only require 2 bytes.
+* VRAM can be addressed through memory mapped VRAM like the Atari 800 or ZX Spectrum, or via VRAM address registers like the MSX computers
+
+All this will be described in detail later, but this summary will help you understand the next section
+
+## Registers
+
 You can read/write directly into the Chroni registers, they are memory mapped from address 0x9f00.
 Following is the list of registers, adressess and their use
 
