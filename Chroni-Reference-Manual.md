@@ -1,5 +1,3 @@
-# Chroni Video Processor
-
 Chroni is a video coprocessor that can create a rich display with very little CPU use. Chroni runs a list of instructions to create each scanline of video and it has support for sprites, tiles, smooth scrolling and more.
 
 To interact with Chroni there are registers and Video RAM. You use the registers to setup Chroni, change color palettes, program interrupts among other operations, and you use the VRAM to store the video data for text, sprites, tiles, attributes and bitmaps.
@@ -11,7 +9,7 @@ Chroni can access up to 128KB of VRAM, that requires 17 bit addresses. As the 65
 
 All this will be described in detail later, but this summary will help you understand the next section
 
-## Registers
+# Registers
 
 You can read/write directly into the Chroni registers, they are memory mapped from address 0x9f00.
 Following is the list of registers, adressess and their use
@@ -38,7 +36,7 @@ Following is the list of registers, adressess and their use
 | `0x9f28 - 0x9f29` | `VADDRW_AUX` | VRAM Aux Read/Write address in words (16 bit) |
 | `0x9f2a`          | `VAUTOINC`   | Auto increment / decrement mode for VRAM address registers |
 
-## Display Lists
+# Display Lists
 
 Chroni doesn't have predefined video modes, they are programmable (like in the Atari 800). You define a list of instructions or Display List that Chroni will process to create a display, each instruction tells Chroni which display mode to use for the next scanline(s).
 
@@ -59,7 +57,7 @@ In the example, this Display List will instruct Chroni to do the following:
 * 0x02 : Continue with text mode 2
 * 0x41 : End of display list
 
-### Display List Instructions
+## Display List Instructions
 
 Each display list instruction has a structure like this:
 
@@ -81,7 +79,7 @@ The current emulator supports several display modes, but they are being checked 
 * 0x02 : 80 columns video mode, 160 bytes per line (80 text + 80 attributes)
 * 0x03 : 40 columns video mode, 80 bytes per line (40 text + 40 attributes)
 
-#### Text attributes
+### Text attributes
 
 Text video modes have 16 color for each character. When you use the Load instruction (0x40) you need to specify the VRAM address for the text and the VRAM address for the color attibutes for each character. Each attribute byte uses 4 bits for the background color index and 4 bits for the foreground color index. Currently they are taken from the first 16 colors in the 256 color palette.
 
@@ -94,6 +92,71 @@ H  e  l  l  o     C  h  r  o  n  i
 48 65 6c 6c 6f 00 43 68 72 6f 6e 69 -> In Text Memory
 a4 a4 a4 a4 a4 a0 a6 a6 a6 a6 a6 a6 -> In Attribute Memory
 ```
+
+# Charsets
+
+A charset defines how text is rendered on the screen. For each character there is an 8x8 bit matrix that define each pixel value, where 1 means to use the foreground color and 0 means to use the background color, both from the attribute memory.
+
+As each line is 8 bit wide, the 8x8 matrix is an 8 byte sequence in memory. This is the charset data for an A letter:
+
+```
+00, 18, 3c, 66, 66, 7e, 77, 00
+
+ bits / pixels     Hex value
+0 0 0 0 0 0 0 0      00
+0 0 0 1 1 0 0 0      18
+0 0 1 1 1 1 0 0      3c
+0 1 1 0 0 1 1 0      66
+0 1 1 0 0 1 1 0      66
+0 1 1 1 1 1 1 0      7e
+0 1 1 0 0 1 1 0      66
+0 0 0 0 0 0 0 0      00
+```
+
+Every time Chroni finds a value in the text memory, it will look into the charset data for the 8 values that define which color to use for each pixel.
+
+The charset data can be anywhere in VRAM, you need to set the base address at register VCHARSET. Since you can specify only the higher 8 bits of the address, you need to align your charset data with a 512 byte page. The VRAM addres of your charset will be at position VHARSET * 512 in VRAM.
+
+# Palette
+
+Chroni uses a 256 color palette, each entry is a 16 bit RGB565 color. The palette is stored in an internal area of Chroni and you use the VPAL_INDEX and VPAL_DATA registers to write or read the palette.
+
+When you find a color reference in this manual, that color is one of these 256 colors.  Older computers used a 16 or 128 color palette with fixed colors, but Chroni has 256 non-fixed color entries, you can use any of the 65536 RGB565 colors for each palette entry.
+
+To read or write the palette you first set the VPAL_INDEX register with the color entry (0-255) that you want to read / write. Then you read or write two bytes into VPAL_DATA with the 16 bit RGB656 color for that entry. For example you want to set the color 0x32 as the RGB565 color 0xac7f
+
+```
+        lda #$32
+        sta VPAL_INDEX
+
+        lda #$7f
+        sta VPAL_DATA
+        lda #$ac
+        sta VPAL_DATA
+```
+
+The VPAL_INDEX is autoincremented each time you read or write a color entry, using this method you can easily setup a palette writing to VPAL_INDEX only once, and then sending all the color data.
+
+This example will set 20 colors starting from the color index 0x80, the color data is at "palette"
+
+```
+        lda #$80
+        sta VPAL_INDEX
+
+        ldx #0
+setpal: lda palette, x
+        sta VPAL_DATA
+        inx
+        cpx #40          ; 2 bytes per color 
+        bne setpal
+```
+
+
+
+
+
+
+
 
 
 
