@@ -182,17 +182,98 @@ print:    lda text, x
           sta VDATA
           inx
           bne print
+
 ends:     rts
 text:     .byte 'Hello Chroni!', 0
 ```
 
+## The Aux address registers
 
+For text modes it will be common that you will need to write text into the text memory and attributes into the attribute memory, requiring to different VRAM addresses. To avoid updating VADDRW for each memory address you can use the VADDRW_AUX register and write to both locations in one pass. The VDATA register will write on the VADDRW address and the VDATA_AUX register will write on the VADDRW_AUX address.
 
+The next example will use 0x4200 for text and 0x8200 for attributes
 
+```
+          mva #$4200 VADDRW       ; text memory address
+          mva #$8200 VADDRW_AUX   ; attr memory address
 
+          ldx #0
+print:    lda text, x
+          beq ends          ; 0 marks the end of the string
+          sta VDATA
 
+          lda attr, x       ; now go for the attribute
+          sta VDATA_AUX
+ 
+          inx
+          bne print
+ends:     rts
 
+text:     .byte 'Hello Chroni!', 0
+attr:     .byte $a4, $a4, $a4, $a4, $a4, $a0, $a6, $a6, $a6, $a6, $a6, $a6, $a6
+```
 
+## Using BYTE aligned addresses
+
+If for some reason you need to access byte aligned base addresses, you will need a 17 bit address that require 3 bytes to be written into the address registers. For these addresses you can use the VADDR and VADDR_AUX registers.  For example if your base address is 0x1FF31 you can use.
+
+```
+lda #$31
+sta VADDR
+lda #$ff
+sta VADDR+1
+lda #$01
+sta VADDR+2
+```
+or using MADS
+
+```
+mwa #$ff31 VADDR
+mva #$01   VADDR+2
+```
+
+## Converting between BYTE and WORD aligned addresses
+
+You can use a simple trick to convert between BYTE and WORD addresses, just write into any of the address register with your source address and then read the resulting address in the opposite register. 
+
+Let's say for some reason we need to convert the 0x1ff31 BYTE aligned address into a WORD aligned address, then save it to the TEXT_ADDR memory variable:
+
+```
+mwa #$ff31 VADDR     ; write the 17 bit address
+mva #$01   VADDR+2
+
+mwa VADDRW TEXT_ADDR ; read the 16 bit adress and store it to TEXT_ADDR
+```
+
+## Auto increment / decrement register based addresses
+
+The VAUTOINC register is used to change the default autoincrement mode when writing or reading to VDATA and VDATA_AUX registers.
+
+```
+bit 8 7 6 5 4 3 2 1
+            | | | |
+            | | +-+------ VADDR / VADDRW auto increment/decrement mode
+            +-+---------- VADDR_AUX / VADDRW_AUX auto increment/decrement mode
+```
+
+Where each possible value is:
+* 0 : Keep address
+* 1 : Auto increment
+* 3 : Auto decrement
+
+In your code, you can use these definitions
+
+```
+AUTOINC_VADDR_KEEP     = $00
+AUTOINC_VADDR_INC      = $01
+AUTOINC_VADDR_DEC      = $03
+AUTOINC_VADDR_AUX_KEEP = $00
+AUTOINC_VADDR_AUX_INC  = $04
+AUTOINC_VADDR_AUX_DEC  = $0C
+AUTOINC_KEEP  = AUTOINC_VADDR_KEEP | AUTOINC_VADDR_AUX_KEEP
+AUTOINC_INC   = AUTOINC_VADDR_INC  | AUTOINC_VADDR_AUX_INC
+AUTOINC_DEC   = AUTOINC_VADDR_DEC  | AUTOINC_VADDR_AUX_DEC
+```
 
 
 
