@@ -1,18 +1,19 @@
-Chroni is a video coprocessor that can create a rich display with very little CPU use. Chroni runs a list of instructions to create each scanline of video and it has support for sprites, tiles, smooth scrolling and more.
+Chroni is a video processor that can create a rich display with very little CPU use. Chroni runs a list of instructions to create each scanline of video and it has support for sprites, tiles, smooth scrolling and more.
 
-To interact with Chroni there are registers and Video RAM. You use the registers to setup Chroni, change color palettes, program interrupts among other operations, and you use the VRAM to store the video data for text, sprites, tiles, attributes and bitmaps.
+To interact with Chroni there are registers and Video RAM. You use the registers to setup Chroni, change color palettes, program interrupts among other operations, and you use the VRAM to store the video data for text, sprites, tiles, color attributes and bitmaps.
 
-Chroni can access up to 128KB of VRAM, that requires 17 bit addresses. As the 6502 and Z80 allows only 16 bit addresses, there are some guidelines for addressing the VRAM:
-* All internal Chroni registers and addresses are WORD aligned addresses. They use only 16 bits
-* The external addresses can be WORD or BYTE aligned depending on the register that you want to use. BYTE aligned addresses require 17 bit, thus you need to write 3 bytes to use those addresses. WORD addresses only require 2 bytes.
-* VRAM can be addressed through memory mapped VRAM like the Atari 800 or ZX Spectrum, or via VRAM address registers like the MSX computers
+Chroni can access up to 128KB of VRAM and that requires 17 bit addresses (3 bytes). For simplicity reasons all internal registers in Chroni use 16 bit addresses (2 bytes), they are WORD aligned. At the same time, the 6502 and the Z80 can only use 16 bit addresses so this is the preferred and simplest mode of addressing. 
+
+Chroni provides addressing registers where you put the VRAM base address and then you just read or write to a DATA register, the address will autoincrement or autodecrement if needed. In normal operation you will just set a 16 bit address into the address register and start from there. If for some reason you need to start in a BYTE aligned address, there are 17 bit address registers as well.
+
+You can also map the VRAM into the CPU addressable memory to write directly into it, what mode you use will depend on your specific requirements when reading or writing to the VRAM.
 
 All this will be described in detail later, but this summary will help you understand the next section
 
 # Registers
 
-You can read/write directly into the Chroni registers, they are memory mapped from address 0x9f00.
-Following is the list of registers, adressess and their use
+You can read/write directly into the Chroni registers, they are memory mapped starting from address 0x9f00.
+Following is the list of registers, their adresses and their use:
 
 | Address           | Symbol       | Description |
 |-------------------|--------------|-------------|
@@ -32,8 +33,8 @@ Following is the list of registers, adressess and their use
 | `0x9f16 - 0x9f17` | `VTILESET`   | Pointer to tiles tables in VRAM |
 | `0x9f1a`          | `VBORDER`    | Border color index |
 | `0x9f22`          | `VLINEINT`   | An NMI interrrupt is generated after this scanline is drawn |
-| `0x9f26 - 0x9f27` | `VADDRW`     | VRAM Read/Write address in words (16 bit) |
-| `0x9f28 - 0x9f29` | `VADDRW_AUX` | VRAM Aux Read/Write address in words (16 bit) |
+| `0x9f26 - 0x9f27` | `VADDRW`     | VRAM Read/Write address, WORD aligned (16 bit) |
+| `0x9f28 - 0x9f29` | `VADDRW_AUX` | VRAM Aux Read/Write address, WORD aligned (16 bit) |
 | `0x9f2a`          | `VAUTOINC`   | Auto increment / decrement mode for VRAM address registers |
 
 # Display Lists
