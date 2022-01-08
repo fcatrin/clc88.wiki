@@ -151,6 +151,42 @@ setpal: lda palette, x
         bne setpal
 ```
 
+# VRAM access using registers
+
+You can access the whole 128K of VRAM just reading / writing specific registers in Chroni. The simplest and recommended method is to use the WORD address registers. These registers use word aligned addresses which is the same type of addresses that Chroni uses internally, for example text and attribute addresses use word aligned addresses.
+
+First write the desired address into VADDRW. Let say we want to write to 0x4200 in VRAM:
+
+```
+          lda #$00
+          sta VADDRW
+          lda #$42
+          sta VADDRW+1
+```
+Using a modern assembler like DASM you can just write:
+
+```
+          mva #$4200 VADDRW
+```
+
+Then you just write the data into VDATA. As in palettes, by default the address will be autoincremented after writing each byte.
+
+For example the following code will write text ending with 0 into the address 0x4200
+
+```
+          mva #$4200 VADDRW
+
+          ldx #0
+print:    lda text, x
+          beq ends          ; 0 marks the end of the string
+          sta VDATA
+          inx
+          bne print
+ends:     rts
+text:     .byte 'Hello Chroni!', 0
+```
+
+
 
 
 
