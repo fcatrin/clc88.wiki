@@ -38,3 +38,71 @@ Following is the list of registers, adressess and their use
 | `0x9f28 - 0x9f29` | `VADDRW_AUX` | VRAM Aux Read/Write address in words (16 bit) |
 | `0x9f2a`          | `VAUTOINC`   | Auto increment / decrement mode for VRAM address registers |
 
+## Display Lists
+
+Chroni doesn't have predefined video modes, they are programmable (like in the Atari 800). You define a list of instructions or Display List that Chroni will process to create a display, each instruction tells Chroni which display mode to use for the next scanline(s).
+
+You start writing a Display List in VRAM, then you put the address in the VDLIST register.  Let's say we want a text mode that start with 8 empty scanlines (border), then 4 lines of text. The text data will start at 0x4020 and the color attributes for this text will start at 0x8032. We will need to write a display list in VRAM like this:
+ 
+0x70, 0x66, 0x20, 0x40, 0x30, 0x80, 0x02, 0x02, 0x02, 0x65
+
+Then you write the VRAM address of this address list into the VDLIST register. Let's say you put this Display List in (word) address 0x8092. The code required for the 6502 to set the VDLIST register is:
+
+lda #$92
+sta VDLIST
+lda #$80
+sta VDLIST+1
+
+In the example, this Display List will instruct Chroni to do the following:
+* 0x70 : 8 empty scanlines (border color)
+* 0x42 : Following are the addresses for text and attributes for text mode 2 (0x4020 for text, 0x8030 for attributes)
+* 0x02 : Continue with text mode 2
+* 0x41 : End of display list
+
+### Display List Instructions
+
+Each display list instruction has a structure like this:
+
+```
+  bit 8 7 6 5 4 3 2 1
+        | | | | | |
+        | | | +-+-+----- Video Mode
+        +-+-+----------- when Video Mode = 0, empty scanlines + 1
+        +--------------- when Video Mode != 0, Load instruction => following is the text/attribute address
+```
+
+For example 0x70 means Video Mode 0, scanlines = 7 + 1 = 8
+Another example is 0x42, Video Mode 2 (0x02) and Load Instruction (0x40)
+Then 0x02 is just Video Mode 2 without a Load Instruction
+Finally 0x41 is a special instruction for End of Display List
+
+The current emulator supports several display modes, but they are being checked against the FPGA implementation. Right now these are the only fully supported video modes:
+
+* 0x02 : 80 columns video mode, 160 bytes per line (80 text + 80 attributes)
+* 0x03 : 40 columns video mode, 80 bytes per line (40 text + 40 attributes)
+
+#### Text attributes
+
+Text video modes have 16 color for each character. When you use the Load instruction (0x40) you need to specify the VRAM address for the text and the VRAM address for the color attibutes for each character. Each attribute byte uses 4 bits for the background color index and 4 bits for the foreground color index. Currently they are taken from the first 16 colors in the 256 color palette.
+
+Lets say you need the A letter with color 2 as the background and color 9 as the foreground. You need to write 0x41 on the text memory (ASCII for A), and the 0x92 value in the attribute memory for that character.
+
+A more complex example would be to write some multicolor text, let's say you want to write "Hello Chroni" text with the first word using color 4 as foreground, and the second word with the color 6 as foreground. Both using color 0x0a as background:
+
+```
+H  e  l  l  o     C  h  r  o  n  i
+48 65 6c 6c 6f 00 43 68 72 6f 6e 69 -> In Text Memory
+a4 a4 a4 a4 a4 a0 a6 a6 a6 a6 a6 a6 -> In Attribute Memory
+```
+
+
+
+
+
+
+
+
+
+
+
+
